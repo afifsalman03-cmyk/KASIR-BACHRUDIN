@@ -156,7 +156,7 @@ return`<div class="card row"><button class="b ${rp.m=='d'?'jl':''}" onclick="rp=
 <div class="card"><b>Telur terjual</b><table>${['ayam','puyuh'].map(p=>`<tr><td>${PN[p]}</td><td class="rt">${num(bt[p])} butir (setara ${(bt[p]/pk(p,'tray').pack).toFixed(1)} tray)</td></tr>`).join('')}</table><p class="mu">Laba dihitung dari harga jual dikurangi modal rata-rata stok saat transaksi, setelah diskon.</p></div>`}
 function vAtur(){const f=(k,l)=>`<label class="mu">${l}</label><input value="${esc(S.shop[k])}" oninput="S.shop.${k}=this.value;save()">`;
 return`<div class="card">${f('n','Nama toko')}${f('a','Alamat')}${f('h','Nomor HP')}${f('f','Pesan di bawah struk')}</div>
-<div class="card"><b>Printer struk (cetak langsung)</b><p class="mu">Untuk printer thermal Bluetooth atau USB lewat Chrome/Edge di komputer. Pasangkan printer di Windows dulu, lalu klik Pilih printer dan pilih port COM-nya.</p><label class="mu">Lebar kertas</label><select onchange="prnSet(this.value)"><option value="32" ${prnW()==32?'selected':''}>58 mm (32 karakter)</option><option value="48" ${prnW()==48?'selected':''}>80 mm (48 karakter)</option></select><div class="row mt"><button class="b" onclick="pickPrn()">Pilih printer</button><button class="b jl" onclick="tesPrn()">Tes cetak</button></div></div>
+<div class="card"><b>Printer struk (cetak langsung)</b><p class="mu">Pilih cara menyambung sesuai perangkat yang kamu pakai. Pasangkan printer lebih dulu di Bluetooth perangkat kalau caranya meminta.</p><label class="mu">Cara sambung</label><select onchange="prnSet('m',this.value)"><option value="serial" ${prnM()=='serial'?'selected':''}>Komputer: Bluetooth/USB lewat port COM</option><option value="ble" ${prnM()=='ble'?'selected':''}>Bluetooth langsung (BLE), HP Android atau komputer</option><option value="rawbt" ${prnM()=='rawbt'?'selected':''}>HP Android: lewat aplikasi RawBT</option></select><label class="mu">Lebar kertas</label><select onchange="prnSet('w',+this.value)"><option value="32" ${prnW()==32?'selected':''}>58 mm (32 karakter)</option><option value="48" ${prnW()==48?'selected':''}>80 mm (48 karakter)</option></select><div class="row mt"><button class="b" onclick="pickPrn()">Pilih printer</button><button class="b jl" onclick="tesPrn()">Tes cetak</button></div></div>
 <div class="card"><b>Batas stok menipis (butir)</b><div class="row">${['ayam','puyuh'].map(p=>`<div style="flex:1"><label class="mu">${PN[p]}</label><input type="number" inputmode="numeric" value="${S.min[p]}" onchange="S.min.${p}=+this.value||0;save()"></div>`).join('')}</div></div>
 <div class="card"><p class="mu">Data tersimpan di tablet ini saja. Backup secara rutin, terutama sebelum menghapus data browser.</p><div class="row"><button class="b" onclick="bk()">Backup data</button><button class="b" onclick="rs()">Pulihkan data</button><button class="b rd" onclick="rstAsk()">Reset data</button></div></div>`}
 function bk(){dlg(`<b>Backup data</b><p class="mu">Salin seluruh teks ini dan simpan di catatan atau kirim ke WhatsApp sendiri.</p><textarea rows="8" readonly onfocus="this.select()">${esc(JSON.stringify(S))}</textarea><button class="b big mt" style="width:100%" onclick="cl()">Tutup</button>`)}
@@ -165,7 +165,8 @@ function rsDo(){try{const o=JSON.parse($('#rt').value);if(!o.tx||!o.pr)throw 0;S
 function rstAsk(){dlg(`<b>Hapus semua data?</b><p class="mu">Transaksi, stok, dan harga kembali ke contoh awal. Tidak bisa dibatalkan.</p><div class="row"><button class="b rd big" onclick="S=seed();save();cart=[];cl();draw()">Ya, hapus semua</button><button class="b big" onclick="cl()">Kembali</button></div>`)}
 let lastT=null;
 const prnW=()=>{try{return JSON.parse(localStorage.getItem('kt_prn')||'{}').w||32}catch(e){return 32}};
-function prnSet(w){try{localStorage.setItem('kt_prn',JSON.stringify({w:+w}))}catch(e){}toast('Lebar struk disimpan')}
+const prnM=()=>{try{return JSON.parse(localStorage.getItem('kt_prn')||'{}').m||('serial' in navigator?'serial':'ble')}catch(e){return 'serial'}};
+function prnSet(k,v){let o={};try{o=JSON.parse(localStorage.getItem('kt_prn')||'{}')}catch(e){}o[k]=v;try{localStorage.setItem('kt_prn',JSON.stringify(o))}catch(e){}toast('Pengaturan disimpan');if(k=='m')draw()}
 function escpos(t){const W=prnW(),sh=S.shop,si=t.tot-t.paid,en=new TextEncoder(),o=[];
 const raw=(...b)=>o.push(new Uint8Array(b)),tx=s=>o.push(en.encode(String(s).replace(/[^\x20-\x7E]/g,'?'))),ln=s=>{tx(s);raw(10)};
 const wr=s=>{const r=[];let c='';String(s||'').split(/\s+/).filter(Boolean).forEach(w=>{while(w.length>W){if(c){r.push(c);c=''}r.push(w.slice(0,W));w=w.slice(W)}if(!c)c=w;else if((c+' '+w).length<=W)c+=' '+w;else{r.push(c);c=w}});if(c)r.push(c);return r};
@@ -178,13 +179,27 @@ hr();lr('Subtotal',num(t.sub));if(t.disc)lr('Diskon','-'+num(t.disc));bd('TOTAL'
 hr();ce(si>0?'BELUM LUNAS, SISA Rp '+num(si):'LUNAS',1);if(t.t=='jual'&&sh.f)ce(sh.f);
 raw(10,10,10,10);raw(0x1d,0x56,66,0);
 const n=o.reduce((a,b)=>a+b.length,0),r=new Uint8Array(n);let p=0;o.forEach(b=>{r.set(b,p);p+=b.length});return r}
-async function rawPrint(t){if(!('serial' in navigator))return toast('Cetak langsung hanya di Chrome atau Edge pada komputer');
-if(!t)return toast('Tidak ada struk');let port=null,w=null;
-try{const ps=await navigator.serial.getPorts();port=ps[0]||await navigator.serial.requestPort();await port.open({baudRate:9600});w=port.writable.getWriter();const d=escpos(t);
+async function serSend(d){if(!('serial' in navigator))return toast('Mode port COM hanya di Chrome atau Edge pada komputer');let port=null,w=null;
+try{const ps=await navigator.serial.getPorts();port=ps[0]||await navigator.serial.requestPort();await port.open({baudRate:9600});w=port.writable.getWriter();
 for(let i=0;i<d.length;i+=256){await w.write(d.slice(i,i+256));await new Promise(r=>setTimeout(r,30))}toast('Struk dikirim ke printer')}
 catch(e){toast(e&&e.name=='NotFoundError'?'Printer belum dipilih':'Gagal mencetak: '+(e&&e.message||e))}
 finally{try{if(w)w.releaseLock()}catch(e){}try{if(port)await port.close()}catch(e){}}}
-async function pickPrn(){if(!('serial' in navigator))return toast('Hanya di Chrome atau Edge pada komputer');
+const BLES=['000018f0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','0000fff0-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+let bleDev=null,bleCh=null;
+async function bleConn(pick){if(!bleDev||pick){bleDev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BLES});bleCh=null;bleDev.addEventListener('gattserverdisconnected',()=>{bleCh=null})}
+if(!bleDev.gatt.connected||!bleCh){bleCh=null;const sv=await bleDev.gatt.connect(),ss=await sv.getPrimaryServices();for(const x of ss){const cs=await x.getCharacteristics(),c=cs.find(c=>c.properties.writeWithoutResponse)||cs.find(c=>c.properties.write);if(c){bleCh=c;break}}
+if(!bleCh)throw new Error('Printer ini tidak mendukung BLE. Pakai mode RawBT')}return bleCh}
+async function bleSend(d){if(!('bluetooth' in navigator))return toast('Bluetooth tidak didukung. Pakai Chrome di Android atau komputer');
+try{const c=await bleConn(false),nr=c.properties.writeWithoutResponse,z=nr?20:100;
+for(let i=0;i<d.length;i+=z){const ch=d.slice(i,i+z);if(nr)await c.writeValueWithoutResponse(ch);else await c.writeValueWithResponse(ch);await new Promise(r=>setTimeout(r,nr?25:10))}toast('Struk dikirim ke printer')}
+catch(e){toast(e&&e.name=='NotFoundError'?'Printer belum dipilih':'Gagal mencetak: '+(e&&e.message||e))}}
+function rbSend(d){let b='';for(let i=0;i<d.length;i++)b+=String.fromCharCode(d[i]);location.href='intent:base64,'+btoa(b)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;'}
+async function rawPrint(t){if(!t)return toast('Tidak ada struk');const m=prnM(),d=escpos(t);if(m=='rawbt')return rbSend(d);if(m=='ble')return bleSend(d);return serSend(d)}
+async function pickPrn(){const m=prnM();
+if(m=='rawbt')return toast('Pilih printer di dalam aplikasi RawBT');
+if(m=='ble'){if(!('bluetooth' in navigator))return toast('Bluetooth tidak didukung. Pakai Chrome di Android atau komputer');
+try{await bleConn(true);toast('Terhubung: '+(bleDev.name||'printer'))}catch(e){toast(e&&e.name=='NotFoundError'?'Printer belum dipilih':'Gagal tersambung: '+(e&&e.message||e))}return}
+if(!('serial' in navigator))return toast('Hanya di Chrome atau Edge pada komputer');
 try{const ps=await navigator.serial.getPorts();for(const p of ps)if(p.forget)await p.forget();await navigator.serial.requestPort();toast('Printer dipilih')}catch(e){toast('Printer belum dipilih')}}
 function tesPrn(){rawPrint({no:'TES',t:'jual',d:td(),tm:'00:00',party:'',items:[],sub:0,disc:0,tot:0,paid:0,recv:0})}
 
